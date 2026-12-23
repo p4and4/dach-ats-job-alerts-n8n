@@ -1,0 +1,578 @@
+{
+  "name": "Daily DACH job alerts: Apify to Google Sheets and Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily DACH job alerts: Apify -> Google Sheets -> Slack\n\n### How it works\nEvery weekday at 07:30 the workflow calls the DACH ATS Jobs Feed actor on Apify for the career pages you list. The actor remembers the previous run and only returns jobs that are new, changed or closed. A Code node filters and deduplicates them, each job is upserted into Google Sheets (matched by job id), and one compact summary message is posted to Slack. If anything fails, the Error Trigger posts the failed node and error message to Slack.\n\n### Setup\n1. Create an Apify account and copy your API token (Settings > API & Integrations).\n2. In n8n, create a **Header Auth** credential: name `Authorization`, value `Bearer <your token>`. Select it in the Apify node.\n3. Open **Configuration** and replace the example `companyUrls` with your target career pages (Personio, softgarden, d.vinci, Recruitee, Teamtailor, SmartRecruiters, Greenhouse, Lever, Ashby).\n4. Create a Google Sheet with a tab `Jobs` and the column headers from the Sheets node in row 1, then pick credential and document.\n5. Connect Slack in both Slack nodes and set `slackChannel`.\n6. Run once manually (the first run reports all open jobs as new), then activate.\n\n### Customization\nUse `titleKeywords` to keep only matching job titles, `statuses` to choose new/changed/closed, and `maxSlackLines` to cap the message length. Change the schedule in the trigger node.",
+        "height": 780,
+        "width": 420
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -240
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Fetch jobs\nSchedule, central settings and one Apify call that returns only new, changed or closed jobs.",
+        "height": 420,
+        "width": 720
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Section: Fetch jobs",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Before you activate\nReplace the example `companyUrls` in Configuration with real career pages. `maxTotalChargeUsd` caps the Apify cost per run (default 0.50 USD).",
+        "height": 200,
+        "width": 300,
+        "color": 3
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Warning: Apify settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Filter & store\nKeeps the statuses and title keywords you configured and upserts each job into Google Sheets by id.",
+        "height": 420,
+        "width": 480
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Section: Filter & store",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        760,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Notify Slack\nBuilds one summary message per run and posts it to your channel.",
+        "height": 420,
+        "width": 480
+      },
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Section: Notify Slack",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Error alerts\nSet this workflow as its own Error Workflow in the settings so failures reach Slack.",
+        "height": 300,
+        "width": 480
+      },
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "name": "Section: Error alerts",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "b1000000-0000-4000-8000-000000000001",
+      "name": "Every weekday at 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        60,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "companyUrls",
+              "value": "={{ [\"https://example-company.jobs.personio.de\", \"https://example-company.career.softgarden.de\", \"https://example-company.teamtailor.com/jobs\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "c2",
+              "name": "countries",
+              "value": "={{ [\"DE\", \"AT\", \"CH\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "c3",
+              "name": "titleKeywords",
+              "value": "={{ [] }}",
+              "type": "array"
+            },
+            {
+              "id": "c4",
+              "name": "statuses",
+              "value": "={{ [\"new\", \"changed\", \"closed\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "c5",
+              "name": "maxTotalJobs",
+              "value": 2000,
+              "type": "number"
+            },
+            {
+              "id": "c6",
+              "name": "maxTotalChargeUsd",
+              "value": 0.5,
+              "type": "number"
+            },
+            {
+              "id": "c7",
+              "name": "maxSlackLines",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "c8",
+              "name": "slackChannel",
+              "value": "#your-hiring-signals-channel",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1000000-0000-4000-8000-000000000002",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        280,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/p4and44~dach-ats-jobs-feed/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeout",
+              "value": "240"
+            },
+            {
+              "name": "memory",
+              "value": "1024"
+            },
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "={{ $json.maxTotalChargeUsd }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ boardPreset: \"custom-only\", companyUrls: $json.companyUrls, countries: $json.countries, diffMode: \"changesAndClosed\", diffStateKey: \"n8n-hiring-signals\", maxTotalJobs: $json.maxTotalJobs }) }}",
+        "options": {
+          "timeout": 280000
+        }
+      },
+      "id": "b1000000-0000-4000-8000-000000000003",
+      "name": "Fetch DACH jobs from Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filter, deduplicate and build one sheet row per job\nconst cfg = $('Configuration').first().json;\nconst TITLE_KEYWORDS = Array.isArray(cfg.titleKeywords) ? cfg.titleKeywords : [];   // empty = keep all titles\nconst STATUSES = Array.isArray(cfg.statuses) ? cfg.statuses : ['new', 'changed', 'closed'];\n\nconst seen = new Set();\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  if (!j || !j.id || seen.has(j.id)) continue;            // drop duplicates (same job id)\n  if (!STATUSES.includes(j.diffStatus)) continue;          // ignore 'unchanged'\n  if (TITLE_KEYWORDS.length) {\n    const t = String(j.title || '').toLowerCase();\n    if (!TITLE_KEYWORDS.some(w => t.includes(String(w).toLowerCase()))) continue;\n  }\n  seen.add(j.id);\n  out.push({ json: {\n    id: j.id,\n    status: j.diffStatus,\n    detected_on: String(j.scrapedAt || '').slice(0, 10),\n    company: j.company || '',\n    job_title: j.title || '',\n    location: j.location || '',\n    country: j.country || '',\n    ats: j.ats || '',\n    seniority: j.seniority || '',\n    work_model: j.workplaceType || '',\n    department: j.department || '',\n    salary: j.salaryRaw || '',\n    posted_at: String(j.postedAt || ''),\n    days_open: (typeof j.daysOpen === 'number') ? j.daysOpen : '',\n    changed_fields: Array.isArray(j.changedFields) ? j.changedFields.join(', ') : '',\n    link: j.jobUrl || j.applyUrl || ''\n  }});\n}\nreturn out;\n"
+      },
+      "id": "b1000000-0000-4000-8000-000000000004",
+      "name": "Filter & deduplicate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Jobs",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "status": "={{ $json.status }}",
+            "detected_on": "={{ $json.detected_on }}",
+            "company": "={{ $json.company }}",
+            "job_title": "={{ $json.job_title }}",
+            "location": "={{ $json.location }}",
+            "country": "={{ $json.country }}",
+            "ats": "={{ $json.ats }}",
+            "seniority": "={{ $json.seniority }}",
+            "work_model": "={{ $json.work_model }}",
+            "department": "={{ $json.department }}",
+            "salary": "={{ $json.salary }}",
+            "posted_at": "={{ $json.posted_at }}",
+            "days_open": "={{ $json.days_open }}",
+            "changed_fields": "={{ $json.changed_fields }}",
+            "link": "={{ $json.link }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "detected_on",
+              "displayName": "detected_on",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "job_title",
+              "displayName": "job_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "location",
+              "displayName": "location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "country",
+              "displayName": "country",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ats",
+              "displayName": "ats",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "seniority",
+              "displayName": "seniority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "work_model",
+              "displayName": "work_model",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "salary",
+              "displayName": "salary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "days_open",
+              "displayName": "days_open",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "changed_fields",
+              "displayName": "changed_fields",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b1000000-0000-4000-8000-000000000005",
+      "name": "Save jobs to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1060,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One Slack message per run (instead of one message per job)\nconst MAX_LINES = Number($('Configuration').first().json.maxSlackLines) || 15;\nconst esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst jobs = $input.all().map(i => i.json);\nconst added = jobs.filter(j => j.status === 'new');\nconst changed = jobs.filter(j => j.status === 'changed');\nconst closed = jobs.filter(j => j.status === 'closed');\n\nconst line = j => '\\u2022 *' + esc(j.company) + '* \\u2013 ' +\n  (j.link ? '<' + j.link + '|' + esc(j.job_title) + '>' : esc(j.job_title)) +\n  (j.location ? ' (' + esc(j.location) + ')' : '') +\n  (j.status === 'closed' && j.days_open !== '' ? ' \\u2013 was open ' + j.days_open + ' days' : '');\n\nlet text = ':mag: *New jobs at your target companies:* ' + added.length;\nif (changed.length) text += ' \\u00b7 changed: ' + changed.length;\nif (closed.length) text += ' \\u00b7 no longer online: ' + closed.length;\nif (added.length) {\n  text += '\\n\\n' + added.slice(0, MAX_LINES).map(line).join('\\n');\n  if (added.length > MAX_LINES) text += '\\n_+ ' + (added.length - MAX_LINES) + ' more in Google Sheets_';\n}\nif (closed.length) text += '\\n\\n*No longer online:*\\n' + closed.slice(0, 5).map(line).join('\\n');\nreturn [{ json: { text } }];\n"
+      },
+      "id": "b1000000-0000-4000-8000-000000000006",
+      "name": "Build Slack message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Configuration').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "b1000000-0000-4000-8000-000000000007",
+      "name": "Send Slack alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1560,
+        160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b1000000-0000-4000-8000-000000000008",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#your-hiring-signals-channel",
+          "mode": "name"
+        },
+        "text": "={{ ':warning: Hiring signals: workflow \"' + $json.workflow.name + '\" failed. Node: ' + ($json.execution.lastNodeExecuted || '?') + ' | Error: ' + (($json.execution.error && $json.execution.error.message) || '?') + ' | Execution: ' + $json.execution.url }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "b1000000-0000-4000-8000-000000000009",
+      "name": "Report error to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        300,
+        780
+      ]
+    }
+  ],
+  "connections": {
+    "Every weekday at 07:30": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Fetch DACH jobs from Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch DACH jobs from Apify": {
+      "main": [
+        [
+          {
+            "node": "Filter & deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Save jobs to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Slack message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slack message": {
+      "main": [
+        [
+          {
+            "node": "Send Slack alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Report error to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
